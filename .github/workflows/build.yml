@@ -1,0 +1,56 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform files
+        shell: bash
+        run: |
+          mkdir -p /tmp/student-proof-source
+          cp -R lib /tmp/student-proof-source/lib
+          cp pubspec.yaml /tmp/student-proof-source/pubspec.yaml
+          flutter create --platforms=android --org com.kaku.studentproof --project-name student_proof_prep .
+          rm -rf lib test
+          cp -R /tmp/student-proof-source/lib ./lib
+          cp /tmp/student-proof-source/pubspec.yaml ./pubspec.yaml
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze source
+        run: flutter analyze
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: student-proof-prep-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
